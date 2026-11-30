@@ -1,0 +1,1018 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Pillar 4.1: Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------- Global Security Primitives ----------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(uid) {
+      return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function isTrustedTeacher(uid) {
+      return exists(/databases/$(database)/documents/teachers/$(uid)) &&
+        get(/databases/$(database)/documents/teachers/$(uid)).data.active == true;
+    }
+
+    function isValidAvatar(val) {
+      return val is string && val in [
+        'navy-owl',
+        'mint-wave',
+        'sky-spark',
+        'amber-sun',
+        'indigo-book',
+        'emerald-leaf'
+      ];
+    }
+
+    function isValidAvailability(val) {
+      return val is string && val in ['online', 'practicing', 'away'];
+    }
+
+    function isValidStudentIdFormat(val) {
+      return val is string && val.size() >= 5 && val.size() <= 24 && val.matches('^SB-[A-Z0-9]+$');
+    }
+
+    function isScore(val) {
+      return (val is int || val is float) && val >= 0 && val <= 100;
+    }
+
+    function isNonNegNumber(val) {
+      return (val is int || val is float) && val >= 0;
+    }
+
+    function pairDocId(a, b) {
+      return a < b ? a + '_' + b : b + '_' + a;
+    }
+
+    function blockDocId(blocker, blocked) {
+      return blocker + '_' + blocked;
+    }
+
+    function isBlockedBetween(a, b) {
+      return exists(/databases/$(database)/documents/blocks/$(blockDocId(a, b))) ||
+        exists(/databases/$(database)/documents/blocks/$(blockDocId(b, a)));
+    }
+
+    function areFriends(a, b) {
+      return exists(/databases/$(database)/documents/friendships/$(pairDocId(a, b)));
+    }
+
+    function otherPairUser(users) {
+      return users[0] == request.auth.uid ? users[1] : users[0];
+    }
+
+    // ---------- Validation Blueprints ----------
+
+    function isValidPublicUser(data, uid) {
+      return data.keys().hasAll([
+          'uid', 'studentId', 'displayName', 'avatarId', 'availability', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid', 'studentId', 'displayName', 'avatarId', 'availability', 'role', 'createdAt', 'updatedAt'
+        ]) &&
+        data.uid == uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidAvatar(data.avatarId) &&
+        isValidAvailability(data.availability) &&
+        data.role is string && data.role in ['student', 'teacher'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateStats(stats) {
+      return stats is map &&
+        stats.keys().hasAll([
+          'totalIndividualAttempts',
+          'totalGroupSessions',
+          'averageScore',
+          'currentStreak',
+          'longestStreak',
+          'proficiencyLevel',
+          'lastPracticeDateKuching'
+        ]) &&
+        stats.keys().hasOnly([
+          'totalIndividualAttempts',
+          'totalGroupSessions',
+          'averageScore',
+          'currentStreak',
+          'longestStreak',
+          'proficiencyLevel',
+          'lastPracticeDateKuching'
+        ]) &&
+        isNonNegNumber(stats.totalIndividualAttempts) &&
+        isNonNegNumber(stats.totalGroupSessions) &&
+        isScore(stats.averageScore) &&
+        isNonNegNumber(stats.currentStreak) &&
+        isNonNegNumber(stats.longestStreak) &&
+        stats.proficiencyLevel is string && stats.proficiencyLevel.size() >= 1 && stats.proficiencyLevel.size() <= 80 &&
+        (stats.lastPracticeDateKuching == null || (stats.lastPracticeDateKuching is string && stats.lastPracticeDateKuching.size() <= 10));
+    }
+
+    function isValidPrivateUser(data, uid) {
+      return data.keys().hasAll(['uid', 'studentId', 'email', 'role', 'stats', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'studentId', 'email', 'role', 'stats', 'createdAt', 'updatedAt']) &&
+        data.uid == uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        data.email is string && data.email.size() <= 160 &&
+        data.role is string && data.role in ['student', 'teacher'] &&
+        isValidPrivateStats(data.stats) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidStudentIdIndex(data, studentId) {
+      return data.keys().hasAll(['studentId', 'uid', 'displayName', 'avatarId', 'availability', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['studentId', 'uid', 'displayName', 'avatarId', 'availability', 'createdAt', 'updatedAt']) &&
+        data.studentId == studentId &&
+        isValidStudentIdFormat(data.studentId) &&
+        data.uid is string && isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidAvatar(data.avatarId) &&
+        isValidAvailability(data.availability) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidVocabularyItem(data, uid, wordId) {
+      return data.keys().hasAll(['id', 'uid', 'word', 'pronunciation', 'definition', 'example', 'category', 'addedAtISO', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'word', 'pronunciation', 'definition', 'example', 'category', 'addedAtISO', 'createdAt']) &&
+        data.id == wordId &&
+        data.uid == uid &&
+        data.word is string && data.word.size() >= 1 && data.word.size() <= 120 &&
+        data.pronunciation is string && data.pronunciation.size() <= 120 &&
+        data.definition is string && data.definition.size() >= 1 && data.definition.size() <= 500 &&
+        data.example is string && data.example.size() <= 500 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+        data.addedAtISO is string && data.addedAtISO.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidAchievement(data, uid, achievementId) {
+      return data.keys().hasAll([
+          'achievementId', 'uid', 'unlocked', 'unlockedAt',
+          'progress', 'target', 'celebrated', 'lastUpdatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'achievementId', 'uid', 'unlocked', 'unlockedAt',
+          'progress', 'target', 'celebrated', 'lastUpdatedAt'
+        ]) &&
+        data.achievementId == achievementId &&
+        data.uid == uid &&
+        data.uid == request.auth.uid &&
+        data.unlocked is bool &&
+        (
+          (data.unlocked == false && data.unlockedAt == null) ||
+          (data.unlocked == true && data.unlockedAt is string && data.unlockedAt.size() >= 8 && data.unlockedAt.size() <= 64)
+        ) &&
+        isNonNegNumber(data.progress) &&
+        (data.target is int || data.target is float) && data.target >= 1 && data.target <= 1000 &&
+        data.celebrated is bool &&
+        data.lastUpdatedAt is timestamp;
+    }
+
+    function isValidFriendRequest(data, requestId) {
+      return data.keys().hasAll([
+          'id', 'fromUid', 'fromStudentId', 'fromName', 'fromAvatarId',
+          'toUid', 'toStudentId', 'toName', 'toAvatarId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'fromUid', 'fromStudentId', 'fromName', 'fromAvatarId',
+          'toUid', 'toStudentId', 'toName', 'toAvatarId', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == requestId &&
+        isValidId(data.fromUid) && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        isValidStudentIdFormat(data.fromStudentId) &&
+        isValidStudentIdFormat(data.toStudentId) &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        data.toName is string && data.toName.size() >= 1 && data.toName.size() <= 80 &&
+        isValidAvatar(data.fromAvatarId) &&
+        isValidAvatar(data.toAvatarId) &&
+        data.status is string && data.status in ['pending', 'accepted', 'declined', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidParticipantProfile(profile, expectedUid) {
+      return profile is map &&
+        profile.keys().hasAll(['uid', 'studentId', 'displayName', 'avatarId']) &&
+        profile.keys().hasOnly(['uid', 'studentId', 'displayName', 'avatarId', 'availability']) &&
+        profile.uid == expectedUid &&
+        isValidStudentIdFormat(profile.studentId) &&
+        profile.displayName is string && profile.displayName.size() >= 1 && profile.displayName.size() <= 80 &&
+        isValidAvatar(profile.avatarId) &&
+        (!('availability' in profile) || isValidAvailability(profile.availability));
+    }
+
+    function isValidFriendship(data, pairId) {
+      return data.keys().hasAll(['id', 'sourceRequestId', 'users', 'participantProfiles', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'sourceRequestId', 'users', 'participantProfiles', 'createdAt']) &&
+        data.id == pairId &&
+        isValidId(data.sourceRequestId) &&
+        data.users is list && data.users.size() == 2 &&
+        data.users[0] is string && data.users[1] is string &&
+        isValidId(data.users[0]) && isValidId(data.users[1]) &&
+        data.users[0] < data.users[1] &&
+        pairId == data.users[0] + '_' + data.users[1] &&
+        data.participantProfiles is map &&
+        data.participantProfiles.keys().hasAll([data.users[0], data.users[1]]) &&
+        data.participantProfiles.keys().hasOnly([data.users[0], data.users[1]]) &&
+        isValidParticipantProfile(data.participantProfiles[data.users[0]], data.users[0]) &&
+        isValidParticipantProfile(data.participantProfiles[data.users[1]], data.users[1]) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidBlock(data, blockId) {
+      return data.keys().hasAll(['id', 'blockerUid', 'blockedUid', 'blockedStudentId', 'blockedName', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'blockerUid', 'blockedUid', 'blockedStudentId', 'blockedName', 'createdAt']) &&
+        data.id == blockId &&
+        isValidId(data.blockerUid) && isValidId(data.blockedUid) &&
+        data.blockerUid == request.auth.uid &&
+        data.blockerUid != data.blockedUid &&
+        blockId == data.blockerUid + '_' + data.blockedUid &&
+        isValidStudentIdFormat(data.blockedStudentId) &&
+        data.blockedName is string && data.blockedName.size() >= 1 && data.blockedName.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReport(data, reportId) {
+      return data.keys().hasAll(['id', 'reporterUid', 'reportedUid', 'reportedStudentId', 'reason', 'details', 'status', 'createdAt']) &&
+        data.keys().hasOnly(['id', 'reporterUid', 'reportedUid', 'reportedStudentId', 'reason', 'details', 'status', 'createdAt']) &&
+        data.id == reportId &&
+        isValidId(data.reporterUid) && isValidId(data.reportedUid) &&
+        data.reporterUid == request.auth.uid &&
+        data.reporterUid != data.reportedUid &&
+        isValidStudentIdFormat(data.reportedStudentId) &&
+        data.reason is string && data.reason.size() >= 2 && data.reason.size() <= 100 &&
+        data.details is string && data.details.size() <= 1000 &&
+        data.status == 'submitted' &&
+        data.createdAt is timestamp;
+    }
+
+    function isOptionalNumberOrNull(val) {
+      return val == null || (val is int || val is float);
+    }
+
+    function isValidRoomCodeFormat(val) {
+      return val is string && val.size() >= 4 && val.size() <= 20 && val.matches('^[A-Z0-9\\-]+$');
+    }
+
+    function isValidRoomCodeDoc(data, roomCode) {
+      return data.keys().hasAll(['roomCode', 'roomId', 'hostUid', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['roomCode', 'roomId', 'hostUid', 'status', 'createdAt', 'updatedAt']) &&
+        data.roomCode == roomCode &&
+        isValidRoomCodeFormat(data.roomCode) &&
+        isValidId(data.roomId) &&
+        isValidId(data.hostUid) &&
+        data.status is string && data.status in ['waiting', 'active', 'completed', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoom(data, roomId) {
+      return data.keys().hasAll([
+          'id', 'roomCode', 'hostUid', 'hostStudentId', 'hostName',
+          'participantUids', 'participants', 'participantCount',
+          'minParticipants', 'maxParticipants', 'topicId', 'topic',
+          'category', 'prompt', 'guidingPoints', 'status', 'sessionStatus',
+          'prepDurationSeconds', 'minDiscussionSeconds', 'maxDiscussionSeconds',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'roomCode', 'hostUid', 'hostStudentId', 'hostName',
+          'participantUids', 'participants', 'participantCount',
+          'minParticipants', 'maxParticipants', 'topicId', 'topic',
+          'category', 'prompt', 'guidingPoints', 'status', 'sessionStatus',
+          'prepDurationSeconds', 'minDiscussionSeconds', 'maxDiscussionSeconds',
+          'preparationStartedAtMs', 'preparationEndsAtMs',
+          'discussionStartedAtMs', 'minimumDiscussionEndsAtMs',
+          'maximumDiscussionEndsAtMs', 'completedAtMs',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id == roomId &&
+        isValidRoomCodeFormat(data.roomCode) &&
+        isValidId(data.hostUid) &&
+        isValidStudentIdFormat(data.hostStudentId) &&
+        data.hostName is string && data.hostName.size() >= 1 && data.hostName.size() <= 80 &&
+        data.participantUids is list && data.participantUids.size() >= 0 && data.participantUids.size() <= 4 &&
+        data.participants is list && data.participants.size() == data.participantUids.size() &&
+        data.participantCount == data.participantUids.size() &&
+        data.minParticipants == 3 &&
+        data.maxParticipants == 4 &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 64 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
+        data.guidingPoints is list && data.guidingPoints.size() <= 8 &&
+        data.status is string && data.status in ['waiting', 'active', 'completed', 'cancelled'] &&
+        data.sessionStatus is string && data.sessionStatus in ['waiting', 'preparation', 'discussion', 'completed', 'cancelled'] &&
+        data.prepDurationSeconds == 180 &&
+        (data.minDiscussionSeconds == 420 || data.minDiscussionSeconds == 480) &&
+        (data.maxDiscussionSeconds == 540 || data.maxDiscussionSeconds == 720) &&
+        (!('preparationStartedAtMs' in data) || isOptionalNumberOrNull(data.preparationStartedAtMs)) &&
+        (!('preparationEndsAtMs' in data) || isOptionalNumberOrNull(data.preparationEndsAtMs)) &&
+        (!('discussionStartedAtMs' in data) || isOptionalNumberOrNull(data.discussionStartedAtMs)) &&
+        (!('minimumDiscussionEndsAtMs' in data) || isOptionalNumberOrNull(data.minimumDiscussionEndsAtMs)) &&
+        (!('maximumDiscussionEndsAtMs' in data) || isOptionalNumberOrNull(data.maximumDiscussionEndsAtMs)) &&
+        (!('completedAtMs' in data) || isOptionalNumberOrNull(data.completedAtMs)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidRoomResponse(data, roomId, responseId) {
+      return data.keys().hasAll([
+          'id', 'roomId', 'uid', 'studentId', 'displayName', 'avatarId',
+          'turnNumber', 'transcript', 'durationSeconds', 'hasAudioEvidence',
+          'submittedAtISO', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'roomId', 'uid', 'studentId', 'displayName', 'avatarId',
+          'turnNumber', 'transcript', 'durationSeconds', 'hasAudioEvidence',
+          'submittedAtISO', 'createdAt'
+        ]) &&
+        data.id == responseId &&
+        data.roomId == roomId &&
+        data.uid == request.auth.uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        isValidAvatar(data.avatarId) &&
+        (data.turnNumber is int || data.turnNumber is float) && data.turnNumber >= 1 &&
+        data.transcript is string && data.transcript.size() >= 1 && data.transcript.size() <= 4000 &&
+        (data.durationSeconds is int || data.durationSeconds is float) && data.durationSeconds >= 1 && data.durationSeconds <= 1200 &&
+        data.hasAudioEvidence is bool &&
+        data.submittedAtISO is string && data.submittedAtISO.size() >= 8 && data.submittedAtISO.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidRoomInvitation(data, inviteId) {
+      return data.keys().hasAll([
+          'id', 'roomId', 'roomCode', 'fromUid', 'fromStudentId', 'fromName',
+          'toUid', 'toStudentId', 'topic', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'roomId', 'roomCode', 'fromUid', 'fromStudentId', 'fromName',
+          'toUid', 'toStudentId', 'topic', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id == inviteId &&
+        isValidId(data.roomId) &&
+        isValidRoomCodeFormat(data.roomCode) &&
+        isValidId(data.fromUid) && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        isValidStudentIdFormat(data.fromStudentId) &&
+        isValidStudentIdFormat(data.toStudentId) &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.status is string && data.status in ['pending', 'accepted', 'declined', 'cancelled'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGroupSession(data, sessionId) {
+      return data.keys().hasAll([
+          'id', 'roomId', 'roomCode', 'hostUid', 'participantUids', 'participantResults',
+          'topic', 'category', 'overallGroupScore', 'preparationSeconds',
+          'discussionSeconds', 'assessmentSummary', 'completedAtISO', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'roomId', 'roomCode', 'hostUid', 'participantUids', 'participantResults',
+          'topic', 'category', 'overallGroupScore', 'preparationSeconds',
+          'discussionSeconds', 'assessmentSummary', 'completedAtISO', 'createdAt'
+        ]) &&
+        data.id == sessionId &&
+        isValidId(data.roomId) &&
+        isValidRoomCodeFormat(data.roomCode) &&
+        isValidId(data.hostUid) &&
+        data.participantUids is list && data.participantUids.size() >= 3 && data.participantUids.size() <= 4 &&
+        data.participantResults is list && data.participantResults.size() >= 1 && data.participantResults.size() <= 4 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        (data.overallGroupScore == null || isScore(data.overallGroupScore)) &&
+        isNonNegNumber(data.preparationSeconds) &&
+        isNonNegNumber(data.discussionSeconds) &&
+        data.assessmentSummary is string && data.assessmentSummary.size() >= 1 && data.assessmentSummary.size() <= 1500 &&
+        data.completedAtISO is string && data.completedAtISO.size() >= 8 && data.completedAtISO.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidIndividualAttempt(data, attemptId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'studentId', 'attemptNumber', 'dateISO', 'topic', 'category',
+          'difficulty', 'durationSeconds', 'overallScore', 'fluencyScore',
+          'pronunciationScore', 'grammarScore', 'vocabularyScore', 'proficiencyLevel',
+          'transcript', 'summary', 'strengths', 'areasForImprovement', 'actionableTips',
+          'source', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'studentId', 'attemptNumber', 'dateISO', 'topic', 'category',
+          'difficulty', 'durationSeconds', 'overallScore', 'fluencyScore',
+          'pronunciationScore', 'grammarScore', 'vocabularyScore', 'proficiencyLevel',
+          'transcript', 'summary', 'strengths', 'areasForImprovement', 'actionableTips',
+          'source', 'createdAt'
+        ]) &&
+        data.id == attemptId &&
+        data.uid == request.auth.uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        (data.attemptNumber is int || data.attemptNumber is float) && data.attemptNumber >= 1 &&
+        data.dateISO is string && data.dateISO.size() >= 8 && data.dateISO.size() <= 64 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        data.difficulty is string && data.difficulty in ['Beginner', 'Intermediate', 'Advanced'] &&
+        (data.durationSeconds is int || data.durationSeconds is float) && data.durationSeconds >= 1 && data.durationSeconds <= 3600 &&
+        isScore(data.overallScore) &&
+        isScore(data.fluencyScore) &&
+        isScore(data.pronunciationScore) &&
+        isScore(data.grammarScore) &&
+        isScore(data.vocabularyScore) &&
+        data.proficiencyLevel is string && data.proficiencyLevel.size() >= 1 && data.proficiencyLevel.size() <= 80 &&
+        data.transcript is string && data.transcript.size() >= 1 && data.transcript.size() <= 8000 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500 &&
+        data.strengths is list && data.strengths.size() >= 1 && data.strengths.size() <= 10 &&
+        data.strengths[0] is string && data.strengths[0].size() <= 300 &&
+        data.areasForImprovement is list && data.areasForImprovement.size() >= 1 && data.areasForImprovement.size() <= 10 &&
+        data.areasForImprovement[0] is string && data.areasForImprovement[0].size() <= 300 &&
+        data.actionableTips is list && data.actionableTips.size() >= 1 && data.actionableTips.size() <= 10 &&
+        data.actionableTips[0] is string && data.actionableTips[0].size() <= 300 &&
+        data.source is string && data.source in ['gemini', 'fallback'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidGroupAttempt(data, attemptId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'studentId', 'sessionId', 'roomId', 'participantUids',
+          'topic', 'category', 'durationSeconds', 'contributionScore',
+          'collaborativeScore', 'overallGroupScore', 'proficiencyLevel',
+          'transcript', 'summary', 'groupHighlights', 'actionableTips',
+          'evidenceType', 'source', 'dateISO', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'uid', 'studentId', 'sessionId', 'roomId', 'participantUids',
+          'topic', 'category', 'durationSeconds', 'contributionScore',
+          'collaborativeScore', 'overallGroupScore', 'proficiencyLevel',
+          'transcript', 'summary', 'groupHighlights', 'actionableTips',
+          'evidenceType', 'source', 'dateISO', 'createdAt'
+        ]) &&
+        data.id == attemptId &&
+        data.uid == request.auth.uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        isValidId(data.sessionId) &&
+        isValidId(data.roomId) &&
+        data.participantUids is list && data.participantUids.size() >= 3 && data.participantUids.size() <= 4 &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 200 &&
+        data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+        (data.durationSeconds is int || data.durationSeconds is float) && data.durationSeconds >= 1 && data.durationSeconds <= 3600 &&
+        isScore(data.contributionScore) &&
+        isScore(data.collaborativeScore) &&
+        isScore(data.overallGroupScore) &&
+        data.proficiencyLevel is string && data.proficiencyLevel.size() >= 1 && data.proficiencyLevel.size() <= 80 &&
+        data.transcript is string && data.transcript.size() >= 1 && data.transcript.size() <= 8000 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 1500 &&
+        data.groupHighlights is list && data.groupHighlights.size() >= 1 && data.groupHighlights.size() <= 10 &&
+        data.actionableTips is list && data.actionableTips.size() >= 1 && data.actionableTips.size() <= 10 &&
+        data.evidenceType is string && data.evidenceType in ['audio_and_transcript', 'transcript_only'] &&
+        data.source is string && data.source in ['gemini', 'fallback'] &&
+        data.dateISO is string && data.dateISO.size() >= 8 && data.dateISO.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidDailyActivity(data, activityId) {
+      return data.keys().hasAll(['id', 'uid', 'studentId', 'dateKey', 'timezone', 'individualCount', 'groupCount', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'uid', 'studentId', 'dateKey', 'timezone', 'individualCount', 'groupCount', 'createdAt', 'updatedAt']) &&
+        data.id == activityId &&
+        data.uid == request.auth.uid &&
+        isValidStudentIdFormat(data.studentId) &&
+        data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^\\d{4}-\\d{2}-\\d{2}$') &&
+        activityId == data.uid + '_' + data.dateKey &&
+        data.timezone == 'Asia/Kuching' &&
+        isNonNegNumber(data.individualCount) &&
+        isNonNegNumber(data.groupCount) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidEncouragement(data, messageId) {
+      return data.keys().hasAll([
+          'id', 'fromUid', 'fromStudentId', 'fromName', 'fromAvatarId',
+          'toUid', 'toStudentId', 'type', 'emoji', 'text', 'read', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'fromUid', 'fromStudentId', 'fromName', 'fromAvatarId',
+          'toUid', 'toStudentId', 'type', 'emoji', 'text', 'read', 'createdAt'
+        ]) &&
+        data.id == messageId &&
+        isValidId(data.fromUid) && isValidId(data.toUid) &&
+        data.fromUid != data.toUid &&
+        isValidStudentIdFormat(data.fromStudentId) &&
+        isValidStudentIdFormat(data.toStudentId) &&
+        data.fromName is string && data.fromName.size() >= 1 && data.fromName.size() <= 80 &&
+        isValidAvatar(data.fromAvatarId) &&
+        data.type is string && data.type in ['encouragement', 'practice_invite', 'reaction'] &&
+        data.emoji is string && data.emoji.size() >= 1 && data.emoji.size() <= 16 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 300 &&
+        data.read is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // ---------- Collection Rules ----------
+
+    // Public profile (no PII)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        isValidId(uid) &&
+        isValidPublicUser(incoming(), uid) &&
+        (incoming().role == 'student' || isTrustedTeacher(uid)) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        existsAfter(/databases/$(database)/documents/studentIds/$(incoming().studentId));
+      allow update: if isOwner(uid) &&
+        isValidId(uid) &&
+        isValidPublicUser(incoming(), uid) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarId', 'availability', 'updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().studentId == existing().studentId &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+
+      // Private PII & stats subcollection (strictly owner-only)
+      match /private/{infoDoc} {
+        allow get: if isOwner(uid) && infoDoc == 'info';
+        allow list: if false;
+        allow create: if isOwner(uid) &&
+          infoDoc == 'info' &&
+          isValidPrivateUser(incoming(), uid) &&
+          (incoming().role == 'student' || isTrustedTeacher(uid)) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isOwner(uid) &&
+          infoDoc == 'info' &&
+          isValidPrivateUser(incoming(), uid) &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['stats', 'updatedAt']) &&
+          incoming().uid == existing().uid &&
+          incoming().studentId == existing().studentId &&
+          incoming().email == existing().email &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time;
+        allow delete: if false;
+      }
+
+      // Per-user vocabulary subcollection
+      match /vocabulary/{wordId} {
+        allow get: if isOwner(uid) && isValidId(wordId);
+        allow list: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidId(wordId) &&
+          isValidVocabularyItem(incoming(), uid, wordId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(uid) && isValidId(wordId);
+      }
+
+      // Per-user achievements subcollection (strictly owner-only, immutable unlock timestamp once earned)
+      match /achievements/{achievementId} {
+        allow get: if isOwner(uid) && isValidId(achievementId);
+        allow list: if isOwner(uid);
+        allow create: if isOwner(uid) &&
+          isValidId(achievementId) &&
+          isValidAchievement(incoming(), uid, achievementId) &&
+          incoming().lastUpdatedAt == request.time;
+        allow update: if isOwner(uid) &&
+          isValidId(achievementId) &&
+          isValidAchievement(incoming(), uid, achievementId) &&
+          incoming().achievementId == existing().achievementId &&
+          incoming().uid == existing().uid &&
+          (existing().unlocked == false || (incoming().unlocked == true && incoming().unlockedAt == existing().unlockedAt)) &&
+          incoming().lastUpdatedAt == request.time;
+        allow delete: if false;
+      }
+    }
+
+    // Exact Student ID lookup directory (get only, no blanket list scraping, anti-hoarding bound to user doc)
+    match /studentIds/{studentId} {
+      allow get: if isSignedIn() && isValidId(studentId);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(studentId) &&
+        isValidStudentIdIndex(incoming(), studentId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.studentId == studentId;
+      allow update: if isSignedIn() &&
+        isValidId(studentId) &&
+        existing().uid == request.auth.uid &&
+        isValidStudentIdIndex(incoming(), studentId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'avatarId', 'availability', 'updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().studentId == existing().studentId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Teachers allowlist (read-only self-check)
+    match /teachers/{teacherUid} {
+      allow get: if isOwner(teacherUid) && isValidId(teacherUid);
+      allow list, write: if false;
+    }
+
+    // Friend Requests
+    match /friendRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming(), requestId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().toUid)) &&
+        !areFriends(incoming().fromUid, incoming().toUid) &&
+        !isBlockedBetween(incoming().fromUid, incoming().toUid);
+      allow update: if isSignedIn() &&
+        isValidId(requestId) &&
+        isValidFriendRequest(incoming(), requestId) &&
+        existing().status == 'pending' &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        (
+          (
+            existing().toUid == request.auth.uid &&
+            (
+              (
+                incoming().status == 'accepted' &&
+                !isBlockedBetween(existing().fromUid, existing().toUid) &&
+                existsAfter(/databases/$(database)/documents/friendships/$(pairDocId(existing().fromUid, existing().toUid)))
+              ) ||
+              incoming().status == 'declined'
+            )
+          ) ||
+          (
+            existing().fromUid == request.auth.uid &&
+            incoming().status == 'cancelled'
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Friendships (sorted pairId = minUid_maxUid)
+    match /friendships/{pairId} {
+      allow get: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().users;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.users;
+      allow create: if isSignedIn() &&
+        isValidId(pairId) &&
+        isValidFriendship(incoming(), pairId) &&
+        request.auth.uid in incoming().users &&
+        incoming().createdAt == request.time &&
+        !isBlockedBetween(incoming().users[0], incoming().users[1]) &&
+        exists(/databases/$(database)/documents/friendRequests/$(incoming().sourceRequestId)) &&
+        get(/databases/$(database)/documents/friendRequests/$(incoming().sourceRequestId)).data.status == 'pending' &&
+        get(/databases/$(database)/documents/friendRequests/$(incoming().sourceRequestId)).data.toUid == request.auth.uid &&
+        get(/databases/$(database)/documents/friendRequests/$(incoming().sourceRequestId)).data.fromUid == otherPairUser(incoming().users) &&
+        getAfter(/databases/$(database)/documents/friendRequests/$(incoming().sourceRequestId)).data.status == 'accepted';
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(pairId) && request.auth.uid in existing().users;
+    }
+
+    // Blocks (blockerUid_blockedUid)
+    match /blocks/{blockId} {
+      allow get: if isSignedIn() && isValidId(blockId) && existing().blockerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.blockerUid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(blockId) &&
+        isValidBlock(incoming(), blockId) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().blockedUid));
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(blockId) && existing().blockerUid == request.auth.uid;
+    }
+
+    // Safety Reports (write-only)
+    match /reports/{reportId} {
+      allow read, update, delete: if false;
+      allow create: if isSignedIn() &&
+        isValidId(reportId) &&
+        isValidReport(incoming(), reportId) &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/users/$(incoming().reportedUid));
+    }
+
+    // Exact Room Code lookup directory (prevents duplicate codes and supports exact-code join without list scraping)
+    match /roomCodes/{roomCode} {
+      allow get: if isSignedIn() && isValidId(roomCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(roomCode) &&
+        isValidRoomCodeDoc(incoming(), roomCode) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().status == 'waiting' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(roomCode) &&
+        isValidRoomCodeDoc(incoming(), roomCode) &&
+        incoming().roomCode == existing().roomCode &&
+        incoming().roomId == existing().roomId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['hostUid', 'status', 'updatedAt']) &&
+        (
+          existing().hostUid == request.auth.uid ||
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(existing().roomId)).data.participantUids
+        );
+      allow delete: if false;
+    }
+
+    // Group Speaking Rooms
+    match /rooms/{roomId} {
+      allow get: if isSignedIn() && isValidId(roomId) &&
+        (request.auth.uid in existing().participantUids || existing().hostUid == request.auth.uid || existing().status == 'waiting');
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow create: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidRoom(incoming(), roomId) &&
+        incoming().hostUid == request.auth.uid &&
+        incoming().participantUids.size() == 1 &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().status == 'waiting' &&
+        incoming().sessionStatus == 'waiting' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(roomId) &&
+        isValidRoom(incoming(), roomId) &&
+        existing().roomCode == incoming().roomCode &&
+        existing().createdAt == incoming().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          // 1. Joining an open waiting room (enforces max 4 participants)
+          (
+            existing().status == 'waiting' &&
+            existing().sessionStatus == 'waiting' &&
+            !(request.auth.uid in existing().participantUids) &&
+            existing().participantUids.size() < 4 &&
+            request.auth.uid in incoming().participantUids &&
+            incoming().participantUids.size() == existing().participantUids.size() + 1 &&
+            incoming().participantUids.hasAll(existing().participantUids) &&
+            incoming().hostUid == existing().hostUid &&
+            incoming().status == 'waiting' &&
+            incoming().sessionStatus == 'waiting' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participants', 'participantCount', 'updatedAt'])
+          ) ||
+          // 2. Host controls in waiting room (change topic, start preparation when 3-4 joined, cancel room)
+          (
+            existing().hostUid == request.auth.uid &&
+            existing().sessionStatus == 'waiting' &&
+            (
+              (
+                incoming().sessionStatus == 'waiting' &&
+                incoming().status == 'waiting' &&
+                incoming().hostUid == existing().hostUid &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['topicId', 'topic', 'category', 'prompt', 'guidingPoints', 'updatedAt'])
+              ) ||
+              (
+                incoming().sessionStatus == 'preparation' &&
+                incoming().status == 'active' &&
+                existing().participantUids.size() >= 3 &&
+                existing().participantUids.size() <= 4 &&
+                incoming().participantUids == existing().participantUids &&
+                incoming().preparationStartedAtMs is int &&
+                incoming().preparationEndsAtMs is int &&
+                incoming().minDiscussionSeconds == (existing().participantUids.size() == 3 ? 420 : 480) &&
+                incoming().maxDiscussionSeconds == (existing().participantUids.size() == 3 ? 540 : 720) &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'sessionStatus', 'minDiscussionSeconds', 'maxDiscussionSeconds',
+                  'preparationStartedAtMs', 'preparationEndsAtMs', 'updatedAt'
+                ])
+              ) ||
+              (
+                incoming().sessionStatus == 'cancelled' &&
+                incoming().status == 'cancelled' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['status', 'sessionStatus', 'completedAtMs', 'updatedAt'])
+              )
+            )
+          ) ||
+          // 3. Leaving waiting room (self removal + safe host transfer or cancellation if empty)
+          (
+            existing().sessionStatus == 'waiting' &&
+            request.auth.uid in existing().participantUids &&
+            !(request.auth.uid in incoming().participantUids) &&
+            incoming().participantUids.size() == existing().participantUids.size() - 1 &&
+            existing().participantUids.hasAll(incoming().participantUids) &&
+            (
+              (
+                incoming().participantUids.size() == 0 &&
+                incoming().status == 'cancelled' &&
+                incoming().sessionStatus == 'cancelled' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participants', 'participantCount', 'status', 'sessionStatus', 'completedAtMs', 'updatedAt'])
+              ) ||
+              (
+                incoming().participantUids.size() >= 1 &&
+                incoming().hostUid in incoming().participantUids &&
+                incoming().status == 'waiting' &&
+                incoming().sessionStatus == 'waiting' &&
+                incoming().diff(existing()).affectedKeys().hasOnly(['participantUids', 'participants', 'participantCount', 'hostUid', 'hostStudentId', 'hostName', 'updatedAt'])
+              )
+            )
+          ) ||
+          // 4. Active phase transitions (preparation -> discussion -> completed) by host or active participant
+          (
+            request.auth.uid in existing().participantUids &&
+            (
+              (
+                existing().sessionStatus == 'preparation' &&
+                incoming().sessionStatus == 'discussion' &&
+                incoming().status == 'active' &&
+                incoming().participantUids == existing().participantUids &&
+                incoming().discussionStartedAtMs is int &&
+                incoming().minimumDiscussionEndsAtMs is int &&
+                incoming().maximumDiscussionEndsAtMs is int &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'sessionStatus', 'discussionStartedAtMs',
+                  'minimumDiscussionEndsAtMs', 'maximumDiscussionEndsAtMs', 'updatedAt'
+                ])
+              ) ||
+              (
+                existing().sessionStatus == 'discussion' &&
+                incoming().sessionStatus == 'completed' &&
+                incoming().status == 'completed' &&
+                incoming().participantUids == existing().participantUids &&
+                incoming().completedAtMs is int &&
+                incoming().diff(existing()).affectedKeys().hasOnly([
+                  'status', 'sessionStatus', 'completedAtMs', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if false;
+
+      // Per-participant recorded/transcribed discussion responses
+      match /responses/{responseId} {
+        allow get, list: if isSignedIn() && isValidId(roomId) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.participantUids;
+        allow create: if isSignedIn() &&
+          isValidId(roomId) &&
+          isValidId(responseId) &&
+          request.auth.uid in get(/databases/$(database)/documents/rooms/$(roomId)).data.participantUids &&
+          get(/databases/$(database)/documents/rooms/$(roomId)).data.sessionStatus in ['preparation', 'discussion'] &&
+          isValidRoomResponse(incoming(), roomId, responseId) &&
+          incoming().createdAt == request.time;
+        allow update, delete: if false;
+      }
+    }
+
+    // Room Invitations
+    match /roomInvitations/{inviteId} {
+      allow get: if isSignedIn() && isValidId(inviteId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(inviteId) &&
+        isValidRoomInvitation(incoming(), inviteId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        exists(/databases/$(database)/documents/rooms/$(incoming().roomId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/rooms/$(incoming().roomId)).data.participantUids &&
+        areFriends(incoming().fromUid, incoming().toUid) &&
+        !isBlockedBetween(incoming().fromUid, incoming().toUid);
+      allow update: if isSignedIn() &&
+        isValidId(inviteId) &&
+        isValidRoomInvitation(incoming(), inviteId) &&
+        existing().status == 'pending' &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().roomId == existing().roomId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        (
+          (existing().toUid == request.auth.uid && incoming().status in ['accepted', 'declined']) ||
+          (existing().fromUid == request.auth.uid && incoming().status == 'cancelled')
+        );
+      allow delete: if false;
+    }
+
+    // Group Sessions
+    match /groupSessions/{sessionId} {
+      allow get: if isSignedIn() && isValidId(sessionId) && request.auth.uid in existing().participantUids;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participantUids;
+      allow create: if isSignedIn() &&
+        isValidId(sessionId) &&
+        isValidGroupSession(incoming(), sessionId) &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/rooms/$(incoming().roomId));
+      allow update, delete: if false;
+    }
+
+    // Individual Speaking Attempts (strictly owner-only)
+    match /individualAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(attemptId) &&
+        isValidIndividualAttempt(incoming(), attemptId) &&
+        incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Group Attempts (strictly owner-created, participant-readable)
+    match /groupAttempts/{attemptId} {
+      allow get: if isSignedIn() && isValidId(attemptId) &&
+        (existing().uid == request.auth.uid || request.auth.uid in existing().participantUids);
+      allow list: if isSignedIn() &&
+        (resource.data.uid == request.auth.uid || request.auth.uid in resource.data.participantUids);
+      allow create: if isSignedIn() &&
+        isValidId(attemptId) &&
+        isValidGroupAttempt(incoming(), attemptId) &&
+        request.auth.uid in incoming().participantUids &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/groupSessions/$(incoming().sessionId));
+      allow update, delete: if false;
+    }
+
+    // Daily Practice Activity (strictly owner-only)
+    match /dailyActivity/{activityId} {
+      allow get: if isSignedIn() && isValidId(activityId) && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.uid == request.auth.uid;
+      allow create: if isSignedIn() &&
+        isValidId(activityId) &&
+        isValidDailyActivity(incoming(), activityId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(activityId) &&
+        existing().uid == request.auth.uid &&
+        isValidDailyActivity(incoming(), activityId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['individualCount', 'groupCount', 'updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().studentId == existing().studentId &&
+        incoming().dateKey == existing().dateKey &&
+        incoming().timezone == existing().timezone &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+
+    // Encouragement & Practice Invites (friends only, blocked users rejected)
+    match /encouragementMessages/{messageId} {
+      allow get: if isSignedIn() && isValidId(messageId) &&
+        (existing().fromUid == request.auth.uid || existing().toUid == request.auth.uid);
+      allow list: if isSignedIn() &&
+        (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
+      allow create: if isSignedIn() &&
+        isValidId(messageId) &&
+        isValidEncouragement(incoming(), messageId) &&
+        incoming().fromUid == request.auth.uid &&
+        incoming().read == false &&
+        incoming().createdAt == request.time &&
+        areFriends(incoming().fromUid, incoming().toUid) &&
+        !isBlockedBetween(incoming().fromUid, incoming().toUid);
+      allow update: if isSignedIn() &&
+        isValidId(messageId) &&
+        isValidEncouragement(incoming(), messageId) &&
+        existing().toUid == request.auth.uid &&
+        existing().read == false &&
+        incoming().read == true &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['read']) &&
+        incoming().fromUid == existing().fromUid &&
+        incoming().toUid == existing().toUid &&
+        incoming().createdAt == existing().createdAt;
+      allow delete: if false;
+    }
+  }
+}

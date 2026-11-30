@@ -1,0 +1,1411 @@
+{
+  "entities": {
+    "StudentPublicProfile": {
+      "title": "StudentPublicProfile",
+      "description": "Public student profile without PII such as email addresses.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["online", "practicing", "away"]
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "teacher"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "studentId",
+        "displayName",
+        "avatarId",
+        "availability",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentPrivateProfile": {
+      "title": "StudentPrivateProfile",
+      "description": "Owner-only private student profile containing email and cumulative stats.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "teacher"]
+        },
+        "stats": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "studentId",
+        "email",
+        "role",
+        "stats",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StudentIdIndex": {
+      "title": "StudentIdIndex",
+      "description": "Exact Student ID lookup record without email addresses.",
+      "type": "object",
+      "properties": {
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "availability": {
+          "type": "string",
+          "enum": ["online", "practicing", "away"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "studentId",
+        "uid",
+        "displayName",
+        "avatarId",
+        "availability",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "VocabularyItem": {
+      "title": "VocabularyItem",
+      "description": "Per-student saved vocabulary word.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "word": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "pronunciation": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "definition": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "example": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "addedAtISO": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "word",
+        "pronunciation",
+        "definition",
+        "example",
+        "category",
+        "addedAtISO",
+        "createdAt"
+      ]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "Friend request between two students.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fromStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fromAvatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "toStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "toName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toAvatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "fromUid",
+        "fromStudentId",
+        "fromName",
+        "fromAvatarId",
+        "toUid",
+        "toStudentId",
+        "toName",
+        "toAvatarId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Bidirectional friendship record keyed by sorted UID pair.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sourceRequestId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "users": {
+          "type": "array"
+        },
+        "participantProfiles": {
+          "type": "object"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "sourceRequestId",
+        "users",
+        "participantProfiles",
+        "createdAt"
+      ]
+    },
+    "Block": {
+      "title": "Block",
+      "description": "User block record preventing friend requests, room invitations, and messages.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blockerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "blockedUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "blockedStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "blockedName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "blockerUid",
+        "blockedUid",
+        "blockedStudentId",
+        "blockedName",
+        "createdAt"
+      ]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Safety report submitted by a student.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "reporterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reportedUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reportedStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "details": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["submitted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "reporterUid",
+        "reportedUid",
+        "reportedStudentId",
+        "reason",
+        "details",
+        "status",
+        "createdAt"
+      ]
+    },
+    "RoomCodeIndex": {
+      "title": "RoomCodeIndex",
+      "description": "Exact room code lookup mapping active room codes to room IDs and preventing code collisions.",
+      "type": "object",
+      "properties": {
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "completed", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "roomCode",
+        "roomId",
+        "hostUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Room": {
+      "title": "Room",
+      "description": "Collaborative Group Speaking Room with 3-4 participants and authoritative prep/discussion timers.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "hostStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "hostName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "participantUids": {
+          "type": "array"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "participantCount": {
+          "type": "number"
+        },
+        "minParticipants": {
+          "type": "number"
+        },
+        "maxParticipants": {
+          "type": "number"
+        },
+        "topicId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "prompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "guidingPoints": {
+          "type": "array"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["waiting", "active", "completed", "cancelled"]
+        },
+        "sessionStatus": {
+          "type": "string",
+          "enum": ["waiting", "preparation", "discussion", "completed", "cancelled"]
+        },
+        "prepDurationSeconds": {
+          "type": "number"
+        },
+        "minDiscussionSeconds": {
+          "type": "number"
+        },
+        "maxDiscussionSeconds": {
+          "type": "number"
+        },
+        "preparationStartedAtMs": {
+          "type": ["number", "null"]
+        },
+        "preparationEndsAtMs": {
+          "type": ["number", "null"]
+        },
+        "discussionStartedAtMs": {
+          "type": ["number", "null"]
+        },
+        "minimumDiscussionEndsAtMs": {
+          "type": ["number", "null"]
+        },
+        "maximumDiscussionEndsAtMs": {
+          "type": ["number", "null"]
+        },
+        "completedAtMs": {
+          "type": ["number", "null"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomCode",
+        "hostUid",
+        "hostStudentId",
+        "hostName",
+        "participantUids",
+        "participants",
+        "participantCount",
+        "minParticipants",
+        "maxParticipants",
+        "topicId",
+        "topic",
+        "category",
+        "prompt",
+        "guidingPoints",
+        "status",
+        "sessionStatus",
+        "prepDurationSeconds",
+        "minDiscussionSeconds",
+        "maxDiscussionSeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RoomResponse": {
+      "title": "RoomResponse",
+      "description": "Individual recorded/transcribed speaking turn submitted inside a Group Speaking Room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "avatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "turnNumber": {
+          "type": "number"
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "hasAudioEvidence": {
+          "type": "boolean"
+        },
+        "submittedAtISO": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "uid",
+        "studentId",
+        "displayName",
+        "avatarId",
+        "turnNumber",
+        "transcript",
+        "durationSeconds",
+        "hasAudioEvidence",
+        "submittedAtISO",
+        "createdAt"
+      ]
+    },
+    "RoomInvitation": {
+      "title": "RoomInvitation",
+      "description": "Friend-to-friend invitation to join a Group Speaking Room.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fromStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "toStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted", "declined", "cancelled"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "roomCode",
+        "fromUid",
+        "fromStudentId",
+        "fromName",
+        "toUid",
+        "toStudentId",
+        "topic",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupSession": {
+      "title": "GroupSession",
+      "description": "Completed collaborative Group Speaking session record with evidence-gated participant assessments.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "roomCode": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 20
+        },
+        "hostUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "participantUids": {
+          "type": "array"
+        },
+        "participantResults": {
+          "type": "array"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "overallGroupScore": {
+          "type": ["number", "null"]
+        },
+        "preparationSeconds": {
+          "type": "number"
+        },
+        "discussionSeconds": {
+          "type": "number"
+        },
+        "assessmentSummary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "completedAtISO": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "roomId",
+        "roomCode",
+        "hostUid",
+        "participantUids",
+        "participantResults",
+        "topic",
+        "category",
+        "preparationSeconds",
+        "discussionSeconds",
+        "assessmentSummary",
+        "completedAtISO",
+        "createdAt"
+      ]
+    },
+    "IndividualAttempt": {
+      "title": "IndividualAttempt",
+      "description": "Owner-only individual MUET/CEFR AI speaking evaluation attempt.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "attemptNumber": {
+          "type": "number"
+        },
+        "dateISO": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "difficulty": {
+          "type": "string",
+          "enum": ["Beginner", "Intermediate", "Advanced"]
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "overallScore": {
+          "type": "number"
+        },
+        "fluencyScore": {
+          "type": "number"
+        },
+        "pronunciationScore": {
+          "type": "number"
+        },
+        "grammarScore": {
+          "type": "number"
+        },
+        "vocabularyScore": {
+          "type": "number"
+        },
+        "proficiencyLevel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "strengths": {
+          "type": "array"
+        },
+        "areasForImprovement": {
+          "type": "array"
+        },
+        "actionableTips": {
+          "type": "array"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gemini", "fallback"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "studentId",
+        "attemptNumber",
+        "dateISO",
+        "topic",
+        "category",
+        "difficulty",
+        "durationSeconds",
+        "overallScore",
+        "fluencyScore",
+        "pronunciationScore",
+        "grammarScore",
+        "vocabularyScore",
+        "proficiencyLevel",
+        "transcript",
+        "summary",
+        "strengths",
+        "areasForImprovement",
+        "actionableTips",
+        "source",
+        "createdAt"
+      ]
+    },
+    "GroupAttempt": {
+      "title": "GroupAttempt",
+      "description": "Participant-scoped group speaking evaluation record created only when spoken/transcript evidence exists.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "roomId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "participantUids": {
+          "type": "array"
+        },
+        "topic": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "durationSeconds": {
+          "type": "number"
+        },
+        "contributionScore": {
+          "type": "number"
+        },
+        "collaborativeScore": {
+          "type": "number"
+        },
+        "overallGroupScore": {
+          "type": "number"
+        },
+        "proficiencyLevel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "transcript": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 8000
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "groupHighlights": {
+          "type": "array"
+        },
+        "actionableTips": {
+          "type": "array"
+        },
+        "evidenceType": {
+          "type": "string",
+          "enum": ["audio_and_transcript", "transcript_only"]
+        },
+        "source": {
+          "type": "string",
+          "enum": ["gemini", "fallback"]
+        },
+        "dateISO": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "studentId",
+        "sessionId",
+        "roomId",
+        "participantUids",
+        "topic",
+        "category",
+        "durationSeconds",
+        "contributionScore",
+        "collaborativeScore",
+        "overallGroupScore",
+        "proficiencyLevel",
+        "transcript",
+        "summary",
+        "groupHighlights",
+        "actionableTips",
+        "evidenceType",
+        "source",
+        "dateISO",
+        "createdAt"
+      ]
+    },
+    "DailyActivity": {
+      "title": "DailyActivity",
+      "description": "Owner-only daily practice activity counter keyed by uid_YYYY-MM-DD in Asia/Kuching.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "studentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "dateKey": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "maxLength": 10
+        },
+        "timezone": {
+          "type": "string",
+          "enum": ["Asia/Kuching"]
+        },
+        "individualCount": {
+          "type": "number"
+        },
+        "groupCount": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "studentId",
+        "dateKey",
+        "timezone",
+        "individualCount",
+        "groupCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EncouragementMessage": {
+      "title": "EncouragementMessage",
+      "description": "Friend-to-friend encouragement or speaking practice invitation.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fromUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "fromStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "fromName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fromAvatarId": {
+          "type": "string",
+          "enum": [
+            "navy-owl",
+            "mint-wave",
+            "sky-spark",
+            "amber-sun",
+            "indigo-book",
+            "emerald-leaf"
+          ]
+        },
+        "toUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "toStudentId": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 24,
+          "pattern": "^SB-[A-Z0-9]+$"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["encouragement", "practice_invite", "reaction"]
+        },
+        "emoji": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "read": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "fromUid",
+        "fromStudentId",
+        "fromName",
+        "fromAvatarId",
+        "toUid",
+        "toStudentId",
+        "type",
+        "emoji",
+        "text",
+        "read",
+        "createdAt"
+      ]
+    },
+    "TeacherRecord": {
+      "title": "TeacherRecord",
+      "description": "Administrator-managed educator allowlist entry.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": ["uid", "active"]
+    },
+    "AchievementRecord": {
+      "title": "AchievementRecord",
+      "description": "Owner-only student achievement and badge progress stored under users/{uid}/achievements/{achievementId}.",
+      "type": "object",
+      "properties": {
+        "achievementId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "unlocked": {
+          "type": "boolean"
+        },
+        "unlockedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "progress": {
+          "type": "number"
+        },
+        "target": {
+          "type": "number"
+        },
+        "celebrated": {
+          "type": "boolean"
+        },
+        "lastUpdatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "achievementId",
+        "uid",
+        "unlocked",
+        "unlockedAt",
+        "progress",
+        "target",
+        "celebrated",
+        "lastUpdatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/StudentPublicProfile" },
+      "description": "Public student profile metadata (PII-free)."
+    },
+    "/users/{uid}/private/{infoDoc}": {
+      "schema": { "$ref": "#/entities/StudentPrivateProfile" },
+      "description": "Owner-only private profile document storing email and stats."
+    },
+    "/users/{uid}/vocabulary/{wordId}": {
+      "schema": { "$ref": "#/entities/VocabularyItem" },
+      "description": "Owner-only personal vocabulary bank items."
+    },
+    "/users/{uid}/achievements/{achievementId}": {
+      "schema": { "$ref": "#/entities/AchievementRecord" },
+      "description": "Owner-only gamified achievement and badge unlock records."
+    },
+    "/studentIds/{studentId}": {
+      "schema": { "$ref": "#/entities/StudentIdIndex" },
+      "description": "Exact-ID lookup directory mapping SB-XXXXXX to public user profile without email."
+    },
+    "/friendRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/FriendRequest" },
+      "description": "Directed friend requests between authenticated students."
+    },
+    "/friendships/{pairId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Mutual friendships keyed by sorted uid0_uid1 pair."
+    },
+    "/blocks/{blockId}": {
+      "schema": { "$ref": "#/entities/Block" },
+      "description": "Per-user block records keyed by blockerUid_blockedUid."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Write-only user abuse/safety reports."
+    },
+    "/roomCodes/{roomCode}": {
+      "schema": { "$ref": "#/entities/RoomCodeIndex" },
+      "description": "Exact room-code lookup directory preventing duplicate room codes."
+    },
+    "/rooms/{roomId}": {
+      "schema": { "$ref": "#/entities/Room" },
+      "description": "Group speaking rooms supporting 3-4 participants and synchronized phase timers."
+    },
+    "/rooms/{roomId}/responses/{responseId}": {
+      "schema": { "$ref": "#/entities/RoomResponse" },
+      "description": "Individual recorded/transcribed speaking turns inside a group room."
+    },
+    "/roomInvitations/{inviteId}": {
+      "schema": { "$ref": "#/entities/RoomInvitation" },
+      "description": "Invitations from friends to join group speaking rooms."
+    },
+    "/groupSessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/GroupSession" },
+      "description": "Completed group speaking sessions visible only to participants."
+    },
+    "/individualAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/IndividualAttempt" },
+      "description": "Owner-only individual speaking assessment records."
+    },
+    "/groupAttempts/{attemptId}": {
+      "schema": { "$ref": "#/entities/GroupAttempt" },
+      "description": "Participant-scoped group speaking assessment records."
+    },
+    "/dailyActivity/{activityId}": {
+      "schema": { "$ref": "#/entities/DailyActivity" },
+      "description": "Owner-only daily speaking activity counters in Asia/Kuching."
+    },
+    "/encouragementMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/EncouragementMessage" },
+      "description": "Friend-to-friend encouragement notes and speaking practice invites."
+    },
+    "/teachers/{teacherUid}": {
+      "schema": { "$ref": "#/entities/TeacherRecord" },
+      "description": "Read-only educator authorization allowlist."
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "SpeakBuddy",
+  "description": "Continuous English speaking practice platform with AI assessment, real-time speaking partner, and teacher analytics. Never speak alone.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
